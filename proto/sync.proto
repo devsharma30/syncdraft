@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package syncdraft.v1;
+
+option go_package = "github.com/neha/syncdraft/server/gen/syncdraftv1;syncdraftv1";
+
+// OpID uniquely identifies a single operation in the system.
+// (lamport, site) pair — Lamport clock + site (replica) identifier.
+// Lexicographic comparison on (lamport, site) is the canonical RGA sibling tiebreaker.
+message OpID {
+  uint64 lamport = 1;
+  string site    = 2;
+}
+
+// InsertOp inserts a single grapheme into the document.
+// `parent` references the visible character to the left at insertion time.
+// A zero-valued OpID (lamport=0, site="") means ROOT (insert at head).
+message InsertOp {
+  OpID   id     = 1;
+  OpID   parent = 2;
+  string ch     = 3;
+}
+
+// DeleteOp tombstones the node identified by `target`.
+message DeleteOp {
+  OpID target = 1;
+}
+
+// Op is the unit of replication. doc_id scopes the op to a single document.
+message Op {
+  string doc_id = 1;
+  oneof kind {
+    InsertOp insert = 2;
+    DeleteOp delete = 3;
+  }
+}
+
+// Snapshot is the server's authoritative materialization at a point in time.
+// `rga_state` is opaque to the client (gob-encoded server state). `text` is
+// what the client renders; `lamport` is the highest Lamport clock value
+// represented in the snapshot.
+message Snapshot {
+  string doc_id    = 1;
+  bytes  rga_state = 2;
+  string text      = 3;
+  uint64 lamport   = 4;
+}
+
+// ClientHello opens a session for a given document. `known_lamport` lets the
+// server skip ops the client already has (used on reconnect).
+message ClientHello {
+  string doc_id        = 1;
+  uint64 known_lamport = 2;
+}
+
+message ClientFrame {
+  oneof kind {
+    ClientHello hello = 1;
+    Op          op    = 2;
+  }
+}
+
+message ServerFrame {
+  oneof kind {
+    Snapshot snapshot = 1;
+    Op       op       = 2;
+  }
+}

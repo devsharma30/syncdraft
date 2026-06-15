@@ -1,0 +1,25 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: syncdraft-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - syncdraft-mongo-data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  protogen:
+    image: bufbuild/buf:1.70.0
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    command: ["generate", "proto"]
+    profiles: ["tools"]
+
+volumes:
+  syncdraft-mongo-data:

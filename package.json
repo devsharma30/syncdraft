@@ -1,0 +1,14 @@
+{
+  "name": "syncdraft-root",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "e2e": "tsx scripts/e2e.mts"
+  },
+  "devDependencies": {
+    "@bufbuild/protobuf": "^2.12.0",
+    "tsx": "^4.19.2",
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,19 @@
+# Go
+/server/syncdraft
+/server/*.test
+
+# Node
+/client/node_modules
+/client/dist
+/client/.vite
+/node_modules
+
+# Editors
+.DS_Store
+.idea/
+.vscode/
+
+# Local data
+/data/
+/server/data/
+/.tmp/
