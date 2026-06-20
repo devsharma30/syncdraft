@@ -19,52 +19,134 @@ This project hand-rolls RGA so the merge logic is honest and explainable. Each c
 
 ---
 
-## Run it
+## Prerequisites
 
-**Prereqs:** Go 1.22+, Node 18+. (Mongo and protoc are optional — see below.)
+| Tool   | Min version | Check                  |
+|--------|-------------|------------------------|
+| Go     | 1.22+       | `go version`           |
+| Node   | 18+         | `node --version`       |
+| npm    | 9+          | `npm --version`        |
+| Docker | (optional)  | `docker --version`     |
+
+Docker is only needed if you want to run the **Mongo backend** instead of the default file-store, or regenerate protobuf bindings via the `buf` plugin image. Generated protobuf files are checked in — you don't need `buf` to build.
+
+If Go isn't installed: `brew install go` (macOS) or see [go.dev/dl](https://go.dev/dl/).
+
+---
+
+## Quickstart — one-shot smoke test
+
+Verifies the whole stack (server + 2 WS clients converge byte-for-byte) without opening a browser:
 
 ```bash
-# 1. one-time setup
-npm install                                # installs root deps (e2e runner)
-cd client && npm install && cd ..          # installs client deps
-
-# 2. start the server (file-backed store, no external deps)
-cd server && go run ./cmd/syncdraft &
-cd ..
-
-# 3. start the client dev server
-cd client && npm run dev
-# open http://localhost:5173 in two browser tabs — both will sync live
+cd ~/projects/syncdraft
+npm install                    # one-time: root deps for the e2e runner
+cd client && npm install && cd ..   # one-time: client deps
+make smoke
 ```
 
-URL fragment selects the document: `http://localhost:5173/#mydoc` opens doc `mydoc`. Two tabs at the same fragment collaborate.
+**Expected output:**
 
-### Tests
-
-```bash
-make test                # all unit tests (Go + TS)
-make e2e                 # 2-client convergence E2E (server must be running)
-make smoke               # boots server in bg, runs e2e, tears down
+```
+[e2e] connecting to ws://localhost:8080/ws doc=e2e-...
+[e2e] A.materialize() = "WorldHello"
+[e2e] B.materialize() = "WorldHello"
+[e2e] OBS (server snapshot) = "WorldHello"
+[e2e] PASS: A, B, and server all converged to "WorldHello"
 ```
 
-### Switching to MongoDB
+If you see `PASS`, the build is healthy.
 
-The default storage backend is a simple JSON file store at `./data/`. To use Mongo:
+---
+
+## Run it locally — two browser tabs
+
+You'll open two terminals. Server in one, client dev server in the other.
+
+### Terminal 1 — start the Go server
 
 ```bash
-docker compose up -d mongo               # if Docker Hub is reachable
+cd ~/projects/syncdraft/server
+go run ./cmd/syncdraft
+```
+
+You should see:
+```
+syncdraft: listening on :8080  store=file  data=./data
+```
+
+The server writes snapshots and op-logs under `./data/` (created automatically). No external services required.
+
+### Terminal 2 — start the React dev server
+
+```bash
+cd ~/projects/syncdraft/client
+npm run dev
+```
+
+Vite prints a URL, usually `http://localhost:5173/`.
+
+### Open two tabs and collaborate
+
+1. Open `http://localhost:5173/#mydoc` in tab 1.
+2. Open the **same URL** in tab 2 (the `#mydoc` fragment selects the document — change it for a different doc).
+3. Type in either tab. The other tab updates in real time.
+4. Refresh either tab — the document persists (loaded from `./data/mydoc.snapshot.json` and replayed from `./data/mydoc.oplog.jsonl`).
+
+Stop both processes with `Ctrl-C` when done. The server flushes its snapshot on graceful shutdown.
+
+---
+
+## Tests
+
+```bash
+make test          # all unit tests (Go + TS)
+make test-go       # Go unit tests only (no external deps — uses file store)
+make test-ts       # TypeScript unit tests only (Vitest)
+make e2e           # 2-client convergence E2E (server must already be running)
+make smoke         # boots server in background, runs e2e, tears down
+```
+
+**What each layer asserts:**
+
+| Layer | Where | What |
+|---|---|---|
+| Go unit | `server/internal/crdt/rga_test.go` | Convergence under 100 random op permutations, concurrent inserts at same parent and at non-root parents, out-of-order delivery, idempotence, snapshot round-trip |
+| Go unit | `server/internal/hub/hub_test.go` | Join sends snapshot; broadcast skips sender; leave stops fan-out; room reuse across joins |
+| Go unit | `server/internal/store/file_test.go` | File-store round-trip, append-seq cache correctness |
+| TS unit | `client/src/crdt/rga.test.ts` | Same convergence cases as Go (ported) |
+| TS unit | `client/src/net/ws.test.ts` | Wire-protocol encode/decode round-trip |
+| E2E | `scripts/e2e.mts` | Two real WS clients with their own RGAs + an observer; asserts `A.materialize() === B.materialize() === server snapshot` |
+
+Coverage targets: ≥80% on `server/internal/crdt` and `client/src/crdt`. Other packages best-effort.
+
+---
+
+## Switching to MongoDB (optional)
+
+The default storage backend is a JSON file store at `./data/`. To use Mongo instead:
+
+```bash
+# 1. start mongo (Docker required; needs Docker Hub reachable)
+docker compose up -d mongo
+
+# 2. run the server with the mongo backend
 SYNCDRAFT_STORE=mongo go run ./server/cmd/syncdraft
 ```
 
-The `Store` interface in `server/internal/store/store.go` keeps the persistence backend swappable; both `MongoStore` and `FileStore` satisfy it.
+The `Store` interface in [`server/internal/store/store.go`](server/internal/store/store.go) keeps the persistence backend swappable; both `MongoStore` and `FileStore` satisfy it.
 
-### Regenerating protobuf bindings
+---
 
-```bash
-buf generate proto       # writes server/gen/sync.pb.go and client/src/gen/sync_pb.ts
-```
+## Configuration
 
-If you don't have `buf`: `go install github.com/bufbuild/buf/cmd/buf@v1.70.0` (bypasses Docker Hub / Homebrew constraints). Generated files are committed, so contributors don't need `buf` to build.
+| Env var | Default | Purpose |
+|---|---|---|
+| `SYNCDRAFT_ADDR` | `:8080` | HTTP+WS bind address |
+| `SYNCDRAFT_STORE` | `file` | `file` or `mongo` |
+| `SYNCDRAFT_DATA_DIR` | `./data` | File-store root (only when `STORE=file`) |
+| `MONGO_URI` | `mongodb://localhost:27017` | Mongo connection URI |
+| `SYNCDRAFT_ALLOWED_ORIGINS` | `localhost:*,127.0.0.1:*,[::1]:*` | Comma-separated WS Origin patterns. Set to your real hostname before exposing the server beyond localhost. |
 
 ---
 
@@ -96,18 +178,39 @@ proto/sync.proto                  ← single source of truth for the wire format
 
 ---
 
-## Testing
+## Regenerating protobuf bindings
 
-| Layer | Where | What |
+Generated files are committed, so you only need this if you edit `proto/sync.proto`.
+
+```bash
+buf generate proto       # writes server/gen/sync.pb.go and client/src/gen/sync_pb.ts
+```
+
+If you don't have `buf`:
+```bash
+go install github.com/bufbuild/buf/cmd/buf@v1.70.0
+```
+This route bypasses Docker Hub and Homebrew, useful behind corporate networks.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
 |---|---|---|
-| Go unit | `server/internal/crdt/rga_test.go` | Convergence under 100 random op permutations, concurrent inserts at same parent, out-of-order delivery, idempotence, snapshot round-trip |
-| Go unit | `server/internal/hub/hub_test.go` | Join sends snapshot; broadcast skips sender; leave stops fan-out; room reuse across joins |
-| Go unit | `server/internal/store/{file,store}_test.go` | File-store round-trip; Mongo store skipped if Mongo unreachable |
-| TS unit | `client/src/crdt/rga.test.ts` | Same convergence cases as Go (ported) |
-| TS unit | `client/src/net/ws.test.ts` | Wire-protocol round-trip (encode/decode) |
-| E2E | `scripts/e2e.mts` | 2 Node WS clients, interleaved typing, observer reads server snapshot |
+| `bind: address already in use` on server start | Stale server still running on `:8080` | `lsof -ti:8080 \| xargs -r kill -9`, then retry |
+| `make smoke` says `ECONNREFUSED` | Server didn't come up in time (slow first compile) | Wait a few seconds longer, or run `make server` first then `make e2e` in another shell |
+| `npm run dev` says `EADDRINUSE: 5173` | Old vite still running | `lsof -ti:5173 \| xargs -r kill -9` |
+| Client tab shows `status: reconnecting` | Server crashed or was restarted | Wait — client backs off and retries up to 5 s |
+| `mongo connect: ...` on `SYNCDRAFT_STORE=mongo` | Mongo container not running | `docker compose up -d mongo`, or use the file store |
+| Server logs `origin not allowed` | Browser tab on a non-localhost host | Set `SYNCDRAFT_ALLOWED_ORIGINS=your.host` before starting the server |
+| `buf: command not found` | `buf` not installed | `go install github.com/bufbuild/buf/cmd/buf@v1.70.0` (or skip — generated files are checked in) |
+| Want to wipe state and start over | File-store data accumulates in `./data/` | `rm -rf server/data` (default location is relative to where you ran the server) |
 
-Coverage targets: ≥80% on `server/internal/crdt` and `client/src/crdt`. Other packages best-effort.
+**Kill everything cleanly:**
+```bash
+lsof -ti:8080,5173 | xargs -r kill -9
+```
 
 ---
 
@@ -120,29 +223,8 @@ Coverage targets: ≥80% on `server/internal/crdt` and `client/src/crdt`. Other 
 - **Persist-then-broadcast ordering** — the hub applies an op to the in-memory RGA before the store append succeeds. A store failure logs the error but the RGA is already mutated; the broadcast is then suppressed by the error path, so peers eventually diverge from the server. Acceptable trade-off for a portfolio demo; documented for honesty.
 - **Interleaving on backward-typed runs** — pure RGA exhibits one anomaly here (Kleppmann *"Art of the Fugue"*, 2023). Acceptable for portfolio; would migrate to Fugue or YATA in a real product.
 
-### Configuration
-
-| Env var | Default | Purpose |
-|---|---|---|
-| `SYNCDRAFT_ADDR` | `:8080` | HTTP+WS bind address |
-| `SYNCDRAFT_STORE` | `file` | `file` or `mongo` |
-| `SYNCDRAFT_DATA_DIR` | `./data` | File-store root (only when `STORE=file`) |
-| `MONGO_URI` | `mongodb://localhost:27017` | Mongo connection URI |
-| `SYNCDRAFT_ALLOWED_ORIGINS` | `localhost:*,127.0.0.1:*,[::1]:*` | comma-separated WS Origin patterns; set to a real hostname before exposing the server beyond localhost |
-
----
-
-## Troubleshooting
-
-| Symptom | Likely cause | Fix |
-|---|---|---|
-| `mongo connect: ...` on `SYNCDRAFT_STORE=mongo` | Mongo not reachable | `docker compose up -d mongo` or stick with the file store |
-| `npm run e2e` says ECONNREFUSED | Server not running | `make server` in another shell first, or `make smoke` |
-| `buf generate` fails to resolve plugins | Network blocked | Generated files are checked in; you don't need to regen unless `proto/sync.proto` changes |
-| Browser tab shows `status: reconnecting` | Server crashed or restarted | Client backs off and retries up to 5 s |
-
 ---
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [`LICENSE`](LICENSE).

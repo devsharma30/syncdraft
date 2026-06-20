@@ -2,7 +2,7 @@
 
 help:
 	@echo "make proto       — regenerate protobuf bindings (Go + TS)"
-	@echo "make server      — run Go server (requires mongo)"
+	@echo "make server      — run Go server (file-store by default; SYNCDRAFT_STORE=mongo for mongo)"
 	@echo "make client      — run vite dev server"
 	@echo "make test        — run all tests"
 	@echo "make test-go     — Go unit tests"
@@ -28,7 +28,7 @@ server:
 client:
 	cd client && npm run dev
 
-test-go: mongo-up
+test-go:
 	cd server && go test ./...
 
 test-ts:
