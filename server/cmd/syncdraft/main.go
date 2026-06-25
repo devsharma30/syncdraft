@@ -17,9 +17,9 @@ import (
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/neha/syncdraft/server/gen"
-	"github.com/neha/syncdraft/server/internal/hub"
-	"github.com/neha/syncdraft/server/internal/store"
+	pb "github.com/devsharma30/syncdraft/server/gen"
+	"github.com/devsharma30/syncdraft/server/internal/hub"
+	"github.com/devsharma30/syncdraft/server/internal/store"
 )
 
 // wsReadLimit caps a single inbound WebSocket frame at 64 KiB. A grapheme

@@ -18,7 +18,7 @@ import (
 	"fmt"
 	"strings"
 
-	pb "github.com/neha/syncdraft/server/gen"
+	pb "github.com/devsharma30/syncdraft/server/gen"
 )
 
 // ID is a (lamport, site) pair. The zero value (0, "") denotes ROOT.

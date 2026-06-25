@@ -225,6 +225,3 @@ lsof -ti:8080,5173 | xargs -r kill -9
 
 ---
 
-## License
-
-MIT. See [`LICENSE`](LICENSE).

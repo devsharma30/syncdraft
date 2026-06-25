@@ -102,7 +102,7 @@ Node {
 ```proto
 syntax = "proto3";
 package syncdraft.v1;
-option go_package = "github.com/neha/syncdraft/server/gen/syncdraftv1;syncdraftv1";
+option go_package = "github.com/devsharma30/syncdraft/server/gen/syncdraftv1;syncdraftv1";
 
 message OpID {
   uint64 lamport = 1;

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	pb "github.com/neha/syncdraft/server/gen"
+	pb "github.com/devsharma30/syncdraft/server/gen"
 )
 
 // fakeConn captures sent frames in memory.

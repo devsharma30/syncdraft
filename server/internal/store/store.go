@@ -11,7 +11,7 @@ package store
 import (
 	"context"
 
-	pb "github.com/neha/syncdraft/server/gen"
+	pb "github.com/devsharma30/syncdraft/server/gen"
 )
 
 // Store is the persistence contract.

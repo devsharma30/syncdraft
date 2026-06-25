@@ -1,4 +1,4 @@
-module github.com/neha/syncdraft/server
+module github.com/devsharma30/syncdraft/server
 
 go 1.26
 

@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	pb "github.com/neha/syncdraft/server/gen"
-	"github.com/neha/syncdraft/server/internal/crdt"
-	"github.com/neha/syncdraft/server/internal/store"
+	pb "github.com/devsharma30/syncdraft/server/gen"
+	"github.com/devsharma30/syncdraft/server/internal/crdt"
+	"github.com/devsharma30/syncdraft/server/internal/store"
 )
 
 // Conn is the minimal interface a connection must satisfy. The hub doesn't

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	pb "github.com/neha/syncdraft/server/gen"
+	pb "github.com/devsharma30/syncdraft/server/gen"
 	"google.golang.org/protobuf/proto"
 )
 
