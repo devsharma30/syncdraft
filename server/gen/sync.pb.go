@@ -600,7 +600,7 @@ const file_sync_proto_rawDesc = "" +
 	"\vServerFrame\x124\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\x16.syncdraft.v1.SnapshotH\x00R\bsnapshot\x12\"\n" +
 	"\x02op\x18\x02 \x01(\v2\x10.syncdraft.v1.OpH\x00R\x02opB\x06\n" +
-	"\x04kindB>Z<github.com/devsharma30/syncdraft/server/gen/syncdraftv1;syncdraftv1b\x06proto3"
+	"\x04kindB>Z<github.com/neha/syncdraft/server/gen/syncdraftv1;syncdraftv1b\x06proto3"
 
 var (
 	file_sync_proto_rawDescOnce sync.Once
